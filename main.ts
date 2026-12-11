@@ -19,7 +19,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { admit, bandStats, boardChecks, buildBoard, checksumOf, hasToken, ledgerHash, priorEffect, setAsideReason, setAsideSplit } from './lib/board.ts';
+import { admit, asideReason, bandStats, boardChecks, buildBoard, checksumOf, hasToken, ledgerHash, priorEffect, setAsideReason, setAsideSplit } from './lib/board.ts';
 import { categoryList, fitOdds, oddsOf, oddsStudy, ODDS_L2, ODDS_MIN_CAT_N } from './lib/odds.ts';
 import { fitValue, splitStudy, valueLOO, valueOf } from './lib/value.ts';
 import { ageDays, asOfMs, type Snap } from './lib/spec.ts';
@@ -121,6 +121,7 @@ const data = {
     live: adm.live,
     aside: adm.setAside,
     cex: aside.cex,
+    aside_split: { exchange: aside.exchange, staked: aside.staked, bridge: aside.bridge, duplicate: aside.duplicate },
   },
   tiers: { farm: tiers.farm ?? 0, marginal: tiers.marginal ?? 0, skip: tiers.skip ?? 0, strict },
   checks: { sum: checksumOf(rows), ledger: ledgerHash(s, adm) },
@@ -159,7 +160,7 @@ const data = {
     .map((p) => {
       const value = valueOf(fit, p);
       const odds = oddsOf(oddsFull, p, at);
-      return [p.slug, p.name, p.category, p.chains[0] ?? 'Base', p.tvl_usd, ageDays(p, at), value, odds, Math.round(value * odds)];
+      return [p.slug, p.name, p.category, p.chains[0] ?? 'Base', p.tvl_usd, ageDays(p, at), value, odds, Math.round(value * odds), asideReason(p)];
     }),
 };
 

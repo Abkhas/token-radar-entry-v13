@@ -10,8 +10,21 @@
   const [SLUG, NAME, CAT, CHAIN, TVL, CHG, AGE, BADGE, VAL, ODDS, IMP, P10, P90,
     EXP, GROSS, NET, GAS, CARRY, BE, HOLD, TIER, STRICT] = [...Array(22).keys()];
   const TIERS = ['farm', 'marginal', 'skip'];
-  const BADGES = ['watch', 'off-list', 'early'];
-  const BADGE_CLS = ['w', '', 'e'];
+  const BADGES = ['watch', 'off-list', 'early', 'aside'];
+  const BADGE_CLS = ['w', '', 'e', ''];
+  // Set-aside rows carry the reason the build used, not a guess from the category.
+  const WHY_TITLE = {
+    exchange: 'venue, not a launch',
+    staked: 'a receipt, not a launch',
+    bridge: 'a bridge, not a launch',
+    duplicate: 'a version of something listed',
+  };
+  const WHY_BODY = {
+    exchange: 'an exchange: a venue to trade on, not a protocol that might launch a token',
+    staked: 'a staked or wrapped receipt of a position that already exists',
+    bridge: 'a chain\'s own bridge, whose token belongs to the chain and not to this row',
+    duplicate: 'a version of a protocol already listed under another name',
+  };
 
   const $ = (s, r = document) => r.querySelector(s);
   const el = (t, c, h) => { const n = document.createElement(t); if (c) n.className = c; if (h != null) n.innerHTML = h; return n; };
@@ -40,7 +53,15 @@
   const oddsOf = (tvl, age, cat) => Math.round(sig(logitOf(tvl, age, cat)) * 1e6) / 1e6;
 
   const ROWS = D.rows.map((r, i) => ({ r, i, rank: i + 1 }));
-  const ASIDE = D.aside.map((r) => ({ r }));
+  // The aside rows ship narrow ([slug, name, cat, chain, tvl, age, worth, odds, implied, why]);
+  // widen them so one detail view serves both, with the missing columns left null.
+  const ASIDE = D.aside.map((a) => {
+    const full = new Array(22).fill(null);
+    full[SLUG] = a[0]; full[NAME] = a[1]; full[CAT] = a[2]; full[CHAIN] = a[3];
+    full[TVL] = a[4]; full[AGE] = a[5]; full[VAL] = a[6]; full[ODDS] = a[7]; full[IMP] = a[8];
+    full[BADGE] = 3;
+    return { r: full, why: a[9] };
+  });
   const bySlug = new Map();
   ROWS.forEach((o) => bySlug.set(o.r[SLUG], o));
   ASIDE.forEach((o) => bySlug.set(o.r[SLUG], o));
@@ -299,7 +320,7 @@
     const sh = shiftOf.get(r[CAT]) ?? 0;
     const z = logitOf(r[TVL], r[AGE], r[CAT]);
     const tier = TIERS[r[TIER]];
-    const cex = r[CAT] === 'CEX';
+    const why = o.why ?? null;
     const rejected = ['+ category offset', '+ 7-day growth', '+ ln age', '+ chain count', '+ growth & age', '+ placebo'];
     const tr = (n) => {
       const s = row(n);
@@ -318,9 +339,9 @@
       <div class="dh">
         <div>
           <h2>${esc(r[NAME])}</h2>
-          <div class="sub">${esc(r[CAT])} · ${esc(r[CHAIN])} · TVL ${usd(r[TVL])} · ${r[AGE] == null ? 'undated (365d assumed)' : `${num(r[AGE])} days old`} · ${sgn(r[CHG], 2)}% 7d · ${BADGES[r[BADGE]].toUpperCase()}</div>
+          <div class="sub">${esc(r[CAT])} · ${esc(r[CHAIN])} · TVL ${usd(r[TVL])} · ${r[AGE] == null ? 'undated (365d assumed)' : `${num(r[AGE])} days old`} · ${r[CHG] == null ? 'no 7d figure' : `${sgn(r[CHG], 2)}% 7d`} · ${BADGES[r[BADGE]].toUpperCase()}</div>
         </div>
-        <div class="big"><div class="n">${usd(r[IMP])}</div><div class="l">implied worth${ranked ? ` · rank ${o.rank}` : ''}</div></div>
+        <div class="big"><div class="n">${usd(r[IMP])}</div><div class="l">implied worth${ranked ? ` · rank ${o.rank}` : ' · set aside'}</div></div>
       </div>
       <div class="blocks">
 
@@ -357,9 +378,9 @@
         </div>
 
         <div class="block wide"><div class="bh"><span class="no">04</span><h3>Farm verdict</h3></div>
-          ${cex ? `<div class="flag"><div class="t">venue, not a launch</div><p>${esc(r[NAME])} is an exchange, not a protocol that might launch a token. Its row is priced for the record and no farm plan is printed: there is no drop to farm, only a venue to trade on.</p></div>` : ''}
-          ${!cex && !ranked ? `<div class="flag"><div class="t">set aside</div><p>This row is not on the board: it fails admission. The arithmetic still holds, the plan is not printed.</p></div>` : ''}
-          ${!cex && ranked ? `<p>Pro-rata at a ${pct(D.farm.drop, 0)} drop share on a ${usd(D.farm.ticket)} ticket. It is arithmetic at a stated share, not a promise: net is gross minus ${D.farm.gas_tx} transactions of ${esc(r[CHAIN])} gas and ${num(r[HOLD])} days of carry at ${pct(D.farm.tbill)}.</p>
+          ${why ? `<div class="flag"><div class="t">${WHY_TITLE[why]}</div><p>${esc(r[NAME])} is set aside, not ranked: it is ${WHY_BODY[why]}. The worth and odds above still hold and are kept for the record; no farm plan is printed, because there is no drop to farm here.</p></div>` : ''}
+          ${!ranked && !why ? `<div class="flag"><div class="t">set aside</div><p>This row is not on the board: it fails admission. The arithmetic still holds, the plan is not printed.</p></div>` : ''}
+          ${ranked ? `<p>Pro-rata at a ${pct(D.farm.drop, 0)} drop share on a ${usd(D.farm.ticket)} ticket. It is arithmetic at a stated share, not a promise: net is gross minus ${D.farm.gas_tx} transactions of ${esc(r[CHAIN])} gas and ${num(r[HOLD])} days of carry at ${pct(D.farm.tbill)}.</p>
           <div class="stat">
             <div><div class="k">exposure</div><div class="n">${usd(r[EXP])}</div></div>
             <div><div class="k">gross at ${pct(D.farm.drop, 0)}</div><div class="n">${usd(r[GROSS])}</div></div>
@@ -414,7 +435,7 @@
   function renderMethod() {
     const c = D.counts, o = D.odds, v = D.value, p = D.range.prior;
     const steps = [
-      ['The pool', `All ${num(c.ledger)} protocols in the snapshot with at least ${usd(D.floor)} of TVL, as of ${D.as_of}. Nothing is dropped silently: ${c.ranked} are ranked, ${c.live} already have a live token, ${c.aside} are set aside because they are a chain's own bridge, a staked or wrapped receipt, a version of something already listed, or an exchange.`],
+      ['The pool', `All ${num(c.ledger)} protocols in the snapshot with at least ${usd(D.floor)} of TVL, as of ${D.as_of}. Nothing is dropped silently: ${c.ranked} are ranked, ${c.live} already have a live token, and ${c.aside} are set aside — ${c.aside_split.exchange} exchanges, ${c.aside_split.staked} staked or wrapped receipts, ${c.aside_split.bridge} chain-owned bridges, and ${c.aside_split.duplicate} versions of something already listed.`],
       ['Admission', `A row is ranked only if a token could still be the point of it. Of the ${c.ranked}: ${c.watch} from the watchlist, ${c.off} off-list rows above the floor, ${c.early} early ones. The other ${c.live} are live-token venues, measured for their TVL and not for a drop.`],
       ['What it is worth', `A Huber fit on ${v.n} dated, priced rows: worth = exp(${v.a} + ${v.b}·ln TVL), with Huber δ ${v.huber} over 30 IRLS steps. Nothing else survived the walk: a category offset, growth, age, chain count and a placebo all lost on the unseen third. The fit misses by a factor of ${v.walk_miss} at the median; ${v.priced} priced rows carry the check, ${v.undated} are undated and cannot.`],
       ['Whether a token exists', `One sigmoid: ${o.b0} + ${o.bT}·ln TVL + ${o.bA}·ln age + a shift per category, ${o.cats.length} of them, ridge ${o.l2}. Held-out Brier ${o.full.brier} against ${o.base.brier} without the shift, winning ${o.delta.wins} of ${o.delta.n} folds.`],

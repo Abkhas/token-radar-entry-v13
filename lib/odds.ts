@@ -8,7 +8,8 @@
 // of that average category. Nothing is hidden: the page carries these numbers and recomputes all
 // 198 ranked rows in the browser, then prints the sum it used with the values substituted.
 //
-// Evidence, 30 seeds x 10 stratified 70/30 splits = 300 folds of all 758 protocols:
+// Evidence, 300 stratified 70/30 folds of all 758 protocols (10 folds per stream, 30 streams;
+// the folds are lcg(seed*1000 + k*17 + 5), so they are deterministic, not independent seeds):
 //   base  = ln TVL + ln age
 //   full  = base + category shift                        (the only addition that ships)
 //   placebo = the same design with the category labels shuffled  (it must lose, and does)
@@ -157,7 +158,7 @@ export function oddsStudy(s: Snap): OddsStudy {
       const rnd = lcg(seed * 1000 + k * 17 + 5);
       const { tr, te } = splitOf(y, rnd);
       const yTe = te.map((i) => y[i]);
-      const fitOn = (X: number[][]): number[] => logistic(tr.map((i) => X[i]), tr.map((i) => y[i]), ODDS_L2, 60);
+      const fitOn = (X: number[][]): number[] => logistic(tr.map((i) => X[i]), tr.map((i) => y[i]), ODDS_L2);
 
       const b0 = fitOn(baseX);
       const p0 = te.map((i) => sig(dot(b0, baseX[i])));
@@ -193,7 +194,7 @@ export function oddsStudy(s: Snap): OddsStudy {
     const tr = P.map((_, i) => i).filter((i) => blocks[i] < b);
     const te = P.map((_, i) => i).filter((i) => blocks[i] === b);
     if (tr.length < 60 || !te.length) continue;
-    const beta = logistic(tr.map((i) => fullX[i]), tr.map((i) => y[i]), ODDS_L2, 60);
+    const beta = logistic(tr.map((i) => fullX[i]), tr.map((i) => y[i]), ODDS_L2);
     for (const i of te) { eraP.push(sig(dot(beta, fullX[i]))); eraY.push(y[i]); }
   }
 

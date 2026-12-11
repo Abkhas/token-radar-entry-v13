@@ -213,17 +213,39 @@ export function bandStats(rows: BoardRow[]): { median: number; top: number; watc
   };
 }
 
-/** The 144 set-aside rows split by reason, for the accounting line. */
-export function setAsideSplit(s: Snap, adm: Admission): { cex: number; other: number } {
+/** The 144 set-aside rows split by the reason the rule used, for the accounting line. */
+export type AsideReason = 'exchange' | 'staked' | 'bridge' | 'duplicate';
+
+const STAKED_CATEGORIES = new Set(['Liquid Staking', 'Liquid Restaking', 'Restaked BTC', 'Staking Pool']);
+const BRIDGE_CATEGORIES = new Set(['Bridge', 'Canonical Bridge']);
+
+/** Which clause of setAsideReason admits this row; only called on rows already set aside. */
+export function asideReason(p: Proto): AsideReason {
+  if (p.category === 'CEX') return 'exchange';
+  if (p.category !== null && STAKED_CATEGORIES.has(p.category)) return 'staked';
+  if (p.category !== null && BRIDGE_CATEGORIES.has(p.category)) return 'bridge';
+  return 'duplicate';
+}
+
+export interface AsideSplit {
+  cex: number;
+  exchange: number;
+  staked: number;
+  bridge: number;
+  duplicate: number;
+  other: number;
+}
+
+export function setAsideSplit(s: Snap, adm: Admission): AsideSplit {
   const ranked = new Set(adm.chosen.map((c) => c.p.slug));
-  let cex = 0;
+  const out: AsideSplit = { cex: 0, exchange: 0, staked: 0, bridge: 0, duplicate: 0, other: 0 };
   for (const p of s.protocols) {
-    if (ranked.has(p.slug) || hasToken(p)) continue;
-    if (setAsideReason(p)) {
-      if (p.category === 'CEX') cex++;
-    }
+    if (ranked.has(p.slug) || hasToken(p) || !setAsideReason(p)) continue;
+    out[asideReason(p)]++;
   }
-  return { cex, other: adm.setAside - cex };
+  out.cex = out.exchange;
+  out.other = out.staked + out.bridge + out.duplicate;
+  return out;
 }
 
 /** The checks the page re-runs before it claims a result; the build refuses a board that fails. */

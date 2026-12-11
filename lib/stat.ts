@@ -59,8 +59,8 @@ export function ols(X: Mat, y: number[], ridge: number): number[] {
   return solve(A, g);
 }
 
-/** L2 logistic IRLS. Column 0 unpenalised, 60 Newton steps max. */
-export function logistic(X: Mat, y: number[], l2: number, maxIt = 60): number[] {
+/** L2 logistic IRLS: beta <- beta + (X'WX + ridge)^-1 X'(y - p), column 0 unpenalised. */
+export function logistic(X: Mat, y: number[], l2: number, maxIt = 100): number[] {
   const k = X[0].length;
   let beta = new Array(k).fill(0);
   for (let it = 0; it < maxIt; it++) {
@@ -78,10 +78,10 @@ export function logistic(X: Mat, y: number[], l2: number, maxIt = 60): number[] 
       }
     }
     for (let a = 0; a < k; a++) for (let c = 0; c < a; c++) A[a][c] = A[c][a];
-    const nb = solve(A, g);
+    const step = solve(A, g);
     let move = 0;
-    for (let j = 0; j < k; j++) move = Math.max(move, Math.abs(nb[j] - beta[j]));
-    beta = nb;
+    for (let j = 0; j < k; j++) move = Math.max(move, Math.abs(step[j]));
+    beta = beta.map((b, j) => b + step[j]);
     if (move < 1e-10) break;
   }
   return beta;
