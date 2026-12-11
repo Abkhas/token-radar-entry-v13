@@ -1,0 +1,6 @@
+out_a/
+shots/
+.work/
+node_modules/
+check.json
+exp*.ts
